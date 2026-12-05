@@ -2,7 +2,15 @@
   "apps": [
     {
       "name": "Unexpected-Keyboard", "dir": "C:\\Git\\Unexpected-Keyboard",
-      "ops": []
+      "ops": [
+        { "name": "build", "cmd": ".\\scripts\\build.ps1 -Mode build", "desc": "Builds the debug APK with gradlew (finds a working JDK). Doesn't install." },
+        { "name": "build+install", "cmd": ".\\scripts\\build.ps1 -Mode both", "desc": "Builds the debug APK and installs it on the phone (keeps app data and settings)." },
+        { "name": "install", "cmd": ".\\scripts\\build.ps1 -Mode install", "desc": "Installs the last-built debug APK on the phone (keeps app data). Build first for new changes." },
+        { "name": "devices", "cmd": ".\\scripts\\build.ps1 -Mode devices", "desc": "Lists phones adb can see (USB or WiFi), to check it's connected." },
+        { "name": "pair", "cmd": "C:\\Git\\PythonPersonal\\scripts\\adb-pair.ps1", "desc": "Pairs and connects the phone for wireless debugging: scan the QR code with Wireless debugging > Pair device with QR code." },
+        { "name": "connect", "cmd": "C:\\Git\\PythonPersonal\\scripts\\adb-pair.ps1 -Connect", "desc": "Reconnects a phone paired before (no QR code). Turn on Wireless debugging first. Waits up to 30 s." },
+        { "name": "studio", "cmd": "$s = Get-ChildItem \"$env:ProgramFiles\\Android\\Android Studio*\\bin\\studio64.exe\" | Sort-Object LastWriteTime | Select-Object -Last 1; Start-Process $s.FullName -ArgumentList \"`\"$PWD`\"\"", "desc": "Opens the project in Android Studio." }
+      ]
     }
   ]
 }
