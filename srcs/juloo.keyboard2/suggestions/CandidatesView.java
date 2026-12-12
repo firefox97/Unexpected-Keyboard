@@ -360,15 +360,9 @@ public class CandidatesView extends LinearLayout
           case InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD:
             return false;
           default:
-            /* Editor requested that we don't show suggestions. Enable
-               suggestions anyway when the flags [NO_SUGGESTIONS] and
-               [AUTO_CORRECT] are present at the same time. This happens with
-               Google Keep. */
-            if ((flags &
-                  (InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                   | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT))
-                == InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
-              return false;
+            /* Shown even when the editor sets [NO_SUGGESTIONS] (Google
+               search, browser address bars): the request is only a hint, and
+               [should_autocorrect] keeps the typed text unchanged there. */
             return true;
         }
       case InputType.TYPE_CLASS_NUMBER:
@@ -376,5 +370,18 @@ public class CandidatesView extends LinearLayout
         return false;
       default: return false;
     }
+  }
+
+  /** Whether the space bar may replace the typed word in a given editor.
+      False when the editor requested no suggestions, except when the flags
+      [NO_SUGGESTIONS] and [AUTO_CORRECT] are present at the same time, which
+      happens with Google Keep. */
+  public static boolean should_autocorrect(EditorInfo info)
+  {
+    int flags = info.inputType & InputType.TYPE_MASK_FLAGS;
+    return (flags &
+        (InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+         | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT))
+      != InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
   }
 }

@@ -597,7 +597,9 @@ public final class KeyEventHandler
   /** Implement autocorrect when enabled in the settings. */
   void handle_space_bar()
   {
-    if (_config.space_bar_auto_complete && _suggestions.autocorrect != null
+    if (_config.space_bar_auto_complete
+        && _config.editor_config.autocorrect_allowed
+        && _suggestions.autocorrect != null
         && !_typedword.is_selection_not_empty()
         && _typedword.cursor_relative() == 0
         && _last_action == LastAction.OTHER)

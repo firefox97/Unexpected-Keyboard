@@ -39,6 +39,8 @@ public final class EditorConfig
   /** Suggestions. */
   // Doesn't override [_config.suggestions_enabled].
   public boolean should_show_candidates_view;
+  /** Whether the space bar may replace the typed word. */
+  public boolean autocorrect_allowed;
 
   public EditorConfig() {}
 
@@ -101,6 +103,7 @@ public final class EditorConfig
     initial_sel_end = info.initialSelEnd;
     /* Suggestions */
     should_show_candidates_view = CandidatesView.should_show(info);
+    autocorrect_allowed = CandidatesView.should_autocorrect(info);
   }
 
   String actionLabel_of_imeAction(int action, Resources res)
