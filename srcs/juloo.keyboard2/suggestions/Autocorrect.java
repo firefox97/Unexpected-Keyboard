@@ -108,6 +108,9 @@ public final class Autocorrect
 
     /** The letters on the layout. */
     public String letters() { return _letters.toString(); }
+
+    /** Center of the key of a letter, [{x, y}], or [null]. */
+    public float[] pos(char c) { return _pos.get(Character.toLowerCase(c)); }
   }
 
   /** Letters that the user often types in place of others. */

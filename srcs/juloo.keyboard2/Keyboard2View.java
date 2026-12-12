@@ -5,6 +5,7 @@ import android.content.ContextWrapper;
 import android.graphics.Canvas;
 import android.graphics.Insets;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.inputmethodservice.InputMethodService;
@@ -19,6 +20,7 @@ import android.view.WindowManager;
 import android.view.WindowMetrics;
 import java.util.Arrays;
 import java.util.List;
+import juloo.keyboard2.suggestions.Autocorrect;
 
 public class Keyboard2View extends View
   implements View.OnTouchListener, Pointers.IPointerEventHandler
@@ -117,6 +119,7 @@ public class Keyboard2View extends View
   {
     _mods = Pointers.Modifiers.EMPTY;
     _pointers.clear();
+    _trace_id = -1;
     requestApplyInsets();
     requestLayout();
     invalidate();
@@ -194,9 +197,167 @@ public class Keyboard2View extends View
     _config.handler.mods_changed(_mods);
   }
 
+  /** Swipe typing: the path being drawn over the letter keys. [_trace_id]
+      is the pointer drawing it, or [-1]. */
+  private int _trace_id = -1;
+  private KeyboardData.Key _trace_key;
+  private boolean _trace_moved;
+  private float[] _trace_x = new float[256];
+  private float[] _trace_y = new float[256];
+  private int _trace_n = 0;
+  private final Path _trace_path = new Path();
+  private Paint _trace_paint = null;
+
+  /** Handle the touch events of swipe typing. Returns [false] for the
+      events that must be handled as usual, on other keys than letters. */
+  private boolean onSwipeTouch(MotionEvent event)
+  {
+    int p = event.getActionIndex();
+    switch (event.getActionMasked())
+    {
+      case MotionEvent.ACTION_DOWN:
+      case MotionEvent.ACTION_POINTER_DOWN:
+        if (_trace_id != -1)
+          return false;
+        KeyboardData.Key key = getKeyAtPosition(event.getX(p), event.getY(p));
+        if (key == null || !SwipeLayout.is_swipe_key(key))
+          return false;
+        _trace_id = event.getPointerId(p);
+        _trace_key = key;
+        _trace_moved = false;
+        _trace_n = 0;
+        add_trace_point(event.getX(p), event.getY(p));
+        return true;
+      case MotionEvent.ACTION_MOVE:
+        if (_trace_id == -1)
+          return false;
+        int t = event.findPointerIndex(_trace_id);
+        if (t < 0)
+          return false;
+        for (int h = 0; h < event.getHistorySize(); h++)
+          add_trace_point(event.getHistoricalX(t, h), event.getHistoricalY(t, h));
+        add_trace_point(event.getX(t), event.getY(t));
+        if (!_trace_moved && trace_dist(_trace_x[0], _trace_y[0],
+              event.getX(t), event.getY(t)) > _keyWidth * 0.6f)
+          _trace_moved = true;
+        if (_trace_moved)
+          invalidate();
+        // Other pointers might be on the bottom row.
+        for (int i = 0; i < event.getPointerCount(); i++)
+          if (i != t)
+            _pointers.onTouchMove(event.getX(i), event.getY(i), event.getPointerId(i));
+        return true;
+      case MotionEvent.ACTION_UP:
+      case MotionEvent.ACTION_POINTER_UP:
+        if (_trace_id == -1 || event.getPointerId(p) != _trace_id)
+          return false;
+        end_trace();
+        return true;
+      case MotionEvent.ACTION_CANCEL:
+        _trace_id = -1;
+        invalidate();
+        return false;
+    }
+    return false;
+  }
+
+  static float trace_dist(float x1, float y1, float x2, float y2)
+  {
+    float dx = x1 - x2, dy = y1 - y2;
+    return (float)Math.sqrt(dx * dx + dy * dy);
+  }
+
+  private void add_trace_point(float x, float y)
+  {
+    if (_trace_n == _trace_x.length)
+    {
+      _trace_x = Arrays.copyOf(_trace_x, _trace_n * 2);
+      _trace_y = Arrays.copyOf(_trace_y, _trace_n * 2);
+    }
+    _trace_x[_trace_n] = x;
+    _trace_y[_trace_n] = y;
+    _trace_n++;
+  }
+
+  private void end_trace()
+  {
+    int id = _trace_id;
+    _trace_id = -1;
+    if (!_trace_moved)
+    {
+      // A tap types the letter as usual.
+      _pointers.onTouchDown(_trace_x[0], _trace_y[0], id, _trace_key);
+      _pointers.onTouchUp(id);
+      return;
+    }
+    invalidate();
+    // Convert to the unit of the layout: key widths and rows.
+    float[] xs = new float[_trace_n];
+    float[] ys = new float[_trace_n];
+    for (int i = 0; i < _trace_n; i++)
+    {
+      xs[i] = (_trace_x[i] - _marginLeft) / _keyWidth;
+      ys[i] = (_trace_y[i] - _config.marginTop) / _tc.row_height;
+    }
+    int caps = 0;
+    if (_mods.has(KeyValue.Modifier.SHIFT))
+    {
+      int flags = _pointers.getKeyFlags(KeyValue.SHIFT);
+      boolean locked = flags != -1 && (flags & Pointers.FLAG_P_LOCKED) != 0;
+      caps = locked ? 2 : 1;
+      if (!locked)
+        _pointers.clear_latched();
+    }
+    _config.handler.swipe_typed(xs, ys, _trace_n, swipe_key_positions(), caps);
+  }
+
+  /** Centers of the letter keys, in key widths and rows. */
+  private Autocorrect.KeyPositions swipe_key_positions()
+  {
+    Autocorrect.KeyPositions kp = new Autocorrect.KeyPositions();
+    float y = 0.f;
+    for (KeyboardData.Row row : _keyboard.rows)
+    {
+      y += row.shift;
+      float x = 0.f;
+      for (KeyboardData.Key k : row.keys)
+      {
+        x += k.shift;
+        if (SwipeLayout.is_swipe_key(k))
+          kp.add(k.keys[0].getChar(), x + k.width / 2.f, y + row.height / 2.f);
+        x += k.width;
+      }
+      y += row.height;
+    }
+    return kp;
+  }
+
+  private void drawTrace(Canvas canvas)
+  {
+    if (_trace_id == -1 || !_trace_moved || _trace_n < 2)
+      return;
+    if (_trace_paint == null)
+    {
+      _trace_paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+      _trace_paint.setStyle(Paint.Style.STROKE);
+      _trace_paint.setStrokeCap(Paint.Cap.ROUND);
+      _trace_paint.setStrokeJoin(Paint.Join.ROUND);
+    }
+    _trace_paint.setColor(_theme.activatedColor);
+    _trace_paint.setAlpha(170);
+    _trace_paint.setStrokeWidth(_keyWidth * 0.12f);
+    _trace_path.rewind();
+    _trace_path.moveTo(_trace_x[0], _trace_y[0]);
+    for (int i = 1; i < _trace_n; i++)
+      _trace_path.lineTo(_trace_x[i], _trace_y[i]);
+    canvas.drawPath(_trace_path, _trace_paint);
+  }
+
   @Override
   public boolean onTouch(View v, MotionEvent event)
   {
+    if (_keyboard.swipe_typing && onSwipeTouch(event))
+      return true;
     int p;
     switch (event.getActionMasked())
     {
@@ -389,6 +550,7 @@ public class Keyboard2View extends View
       }
       y += row.height * _tc.row_height;
     }
+    drawTrace(canvas);
   }
 
   @Override

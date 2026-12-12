@@ -35,6 +35,8 @@ public final class KeyboardData
   public final boolean embedded_number_row;
   /** Whether extra keys from [method.xml] should be added to this layout. */
   public final boolean locale_extra_keys;
+  /** Whether words are typed by drawing a path over the letter keys. */
+  public final boolean swipe_typing;
   /** Position of every keys on the layout, see [getKeys()]. */
   private Map<KeyValue, KeyPos> _key_pos = null;
 
@@ -267,7 +269,8 @@ public final class KeyboardData
       }
     }
     float kw = (specified_kw != 0f) ? specified_kw : compute_max_width(rows);
-    return new KeyboardData(rows, kw, modmap, script, numpad_script, name, bottom_row, embedded_number_row, locale_extra_keys);
+    boolean swipe_typing = attribute_bool(parser, "swipe_typing", false);
+    return new KeyboardData(rows, kw, modmap, script, numpad_script, name, bottom_row, embedded_number_row, locale_extra_keys, swipe_typing);
   }
 
   private static float compute_max_width(List<Row> rows)
@@ -288,6 +291,14 @@ public final class KeyboardData
   protected KeyboardData(List<Row> rows_, float kw, Modmap mm, String sc,
       String npsc, String name_, boolean bottom_row_, boolean embedded_number_row_, boolean locale_extra_keys_)
   {
+    this(rows_, kw, mm, sc, npsc, name_, bottom_row_, embedded_number_row_,
+        locale_extra_keys_, false);
+  }
+
+  protected KeyboardData(List<Row> rows_, float kw, Modmap mm, String sc,
+      String npsc, String name_, boolean bottom_row_, boolean embedded_number_row_, boolean locale_extra_keys_,
+      boolean swipe_typing_)
+  {
     float kh = 0.f;
     for (Row r : rows_)
       kh += r.height + r.shift;
@@ -301,6 +312,7 @@ public final class KeyboardData
     bottom_row = bottom_row_;
     embedded_number_row = embedded_number_row_;
     locale_extra_keys = locale_extra_keys_;
+    swipe_typing = swipe_typing_;
   }
 
   /** Copies the fields of a keyboard, with rows changed. */
@@ -308,7 +320,14 @@ public final class KeyboardData
   {
     return new KeyboardData(rows_, compute_max_width(rows_), modmap, script,
         numpad_script, name, bottom_row, embedded_number_row,
-        locale_extra_keys);
+        locale_extra_keys, swipe_typing);
+  }
+
+  /** Copies the fields of a keyboard, with [swipe_typing] changed. */
+  public KeyboardData with_swipe_typing(boolean st)
+  {
+    return new KeyboardData(rows, keysWidth, modmap, script, numpad_script,
+        name, bottom_row, embedded_number_row, locale_extra_keys, st);
   }
 
   public static class Row

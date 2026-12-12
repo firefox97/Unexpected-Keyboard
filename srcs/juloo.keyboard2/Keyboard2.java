@@ -45,6 +45,9 @@ public class Keyboard2 extends InputMethodService
   private KeyEventHandler _keyeventhandler;
   /** If not 'null', the layout to use instead of [_config.current_layout]. */
   private KeyboardData _currentSpecialLayout;
+  /** Whether swipe typing was chosen. The swipe layout is then made from the
+      current text layout. */
+  private boolean _swipe_mode = false;
   /** Layout associated with the currently selected locale. Not 'null'. */
   private KeyboardData _localeTextLayout;
   /** Installed and current locales. */
@@ -62,6 +65,12 @@ public class Keyboard2 extends InputMethodService
   {
     if (_currentSpecialLayout != null)
       return _currentSpecialLayout;
+    return text_layout_unmodified();
+  }
+
+  /** Text layout currently selected, before it has been modified. */
+  KeyboardData text_layout_unmodified()
+  {
     KeyboardData layout = null;
     int layout_i = _config.get_current_layout();
     if (layout_i >= _config.layouts.size())
@@ -84,7 +93,7 @@ public class Keyboard2 extends InputMethodService
   void setTextLayout(int l)
   {
     _config.set_current_layout(l);
-    _currentSpecialLayout = null;
+    _currentSpecialLayout = _swipe_mode ? loadSwipeLayout() : null;
     // The active dictionary depends on the current layout.
     refresh_current_dictionary();
     refresh_candidates_view();
@@ -101,6 +110,16 @@ public class Keyboard2 extends InputMethodService
   {
     _currentSpecialLayout = l;
     _keyboard_layout_view.setKeyboard(l);
+  }
+
+  /** The current text layout made into a swipe typing layout. */
+  KeyboardData loadSwipeLayout()
+  {
+    KeyboardData kw = text_layout_unmodified();
+    // A custom layout can be made for swipe typing.
+    if (kw.swipe_typing)
+      return LayoutModifier.modify_layout(kw);
+    return SwipeLayout.derive(LayoutModifier.modify_layout(kw));
   }
 
   KeyboardData loadLayout(int layout_id)
@@ -263,6 +282,8 @@ public class Keyboard2 extends InputMethodService
           return loadNumericLayout();
       }
     }
+    if (_swipe_mode)
+      return loadSwipeLayout();
     return null;
   }
 
@@ -446,6 +467,7 @@ public class Keyboard2 extends InputMethodService
           break;
 
         case SWITCH_TEXT:
+          _swipe_mode = false;
           _currentSpecialLayout = null;
           _keyboard_layout_view.setKeyboard(current_layout());
           break;
@@ -524,6 +546,11 @@ public class Keyboard2 extends InputMethodService
 
         case HIDE_SELF:
           Keyboard2.this.requestHideSelf(0);
+          break;
+
+        case SWITCH_SWIPE:
+          _swipe_mode = true;
+          setSpecialLayout(loadSwipeLayout());
           break;
 
         case CHANGE_DICTIONARY:

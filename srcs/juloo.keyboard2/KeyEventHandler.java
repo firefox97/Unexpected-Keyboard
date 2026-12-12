@@ -9,6 +9,7 @@ import android.view.inputmethod.ExtractedText;
 import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputConnection;
 import java.util.Iterator;
+import juloo.keyboard2.suggestions.Autocorrect;
 import juloo.keyboard2.suggestions.Suggestions;
 
 public final class KeyEventHandler
@@ -147,6 +148,45 @@ public final class KeyEventHandler
     last_replaced_word = old;
     last_replacement_word_len = text.length();
     _next_last_action = LastAction.SUGGESTION_ENTERED;
+  }
+
+  /** A word was swiped. [caps] is 0 for lower case, 1 to capitalize the
+      first letter, 2 for upper case. The best word is typed, after a space
+      if needed, and the others are offered as suggestions. */
+  @Override
+  public void swipe_typed(float[] xs, float[] ys, int n,
+      Autocorrect.KeyPositions keys, int caps)
+  {
+    String[] words = _suggestions.decode_swipe(xs, ys, n, keys);
+    InputConnection conn = _recv.getCurrentInputConnection();
+    if (words.length == 0 || conn == null)
+      return;
+    for (int i = 0; i < words.length; i++)
+      words[i] = apply_caps(words[i], caps);
+    CharSequence before = conn.getTextBeforeCursor(1, 0);
+    if (before != null && before.length() > 0
+        && needs_space_after(before.charAt(0))
+        && !_typedword.is_selection_not_empty())
+      send_text(" ");
+    send_text(words[0]);
+    _suggestions.show_swipe_alternatives(words);
+    // Backspace must not undo an earlier autocorrect.
+    _last_action = LastAction.OTHER;
+  }
+
+  static String apply_caps(String w, int caps)
+  {
+    if (caps == 2)
+      return w.toUpperCase();
+    if (caps == 1 && !w.isEmpty())
+      return w.substring(0, 1).toUpperCase() + w.substring(1);
+    return w;
+  }
+
+  /** Whether a swiped word must be separated from the character before. */
+  static boolean needs_space_after(char c)
+  {
+    return Character.isLetterOrDigit(c) || ".,!?;:".indexOf(c) >= 0;
   }
 
   @Override

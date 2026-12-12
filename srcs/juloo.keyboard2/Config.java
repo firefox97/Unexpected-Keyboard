@@ -356,6 +356,9 @@ public final class Config
     public void key_up(KeyValue value, Pointers.Modifiers mods);
     public void mods_changed(Pointers.Modifiers mods);
     public void suggestion_entered(String text);
+    /** A path was drawn over the letter keys in swipe typing. */
+    public void swipe_typed(float[] xs, float[] ys, int n,
+        juloo.keyboard2.suggestions.Autocorrect.KeyPositions keys, int caps);
   }
 
   /** Config migrations. */

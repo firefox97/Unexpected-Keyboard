@@ -442,7 +442,48 @@ public final class Suggestions
     _keys = kp;
   }
 
-  final class DictLookup implements Autocorrect.Lookup
+  /** The words a path drawn over the keys might mean, best first. The path
+      and [keys] are in the same unit, see [SwipeDecoder]. */
+  public String[] decode_swipe(float[] xs, float[] ys, int n,
+      Autocorrect.KeyPositions keys)
+  {
+    Cdict dict = _config.current_dictionary;
+    if (dict == null)
+      return new String[0];
+    long start = SystemClock.uptimeMillis();
+    String[] words = SwipeDecoder.decode(xs, ys, n, keys,
+        new SwipeLookup(dict), MAX_COUNT + 1);
+    long took = SystemClock.uptimeMillis() - start;
+    if (took > SLOW_QUERY_MS)
+      Logs.persist("Slow swipe: " + took + "ms for " + n + " points");
+    return words;
+  }
+
+  /** Show the other words a swipe might have meant, after the first one has
+      been typed. */
+  public void show_swipe_alternatives(String[] words)
+  {
+    _handler.removeCallbacks(_continue_search);
+    if (!_enabled)
+      return;
+    clear();
+    for (int i = 1; i < words.length; i++)
+      add(words[i]);
+    _callback.set_suggestions(this);
+  }
+
+  final class SwipeLookup extends DictLookup implements SwipeDecoder.Lookup
+  {
+    SwipeLookup(Cdict d) { super(d); }
+
+    public boolean has_prefix(String p)
+    {
+      return _dict.find(p).prefix_ptr != 0
+        || _dict.find(cap(p, true)).prefix_ptr != 0;
+    }
+  }
+
+  class DictLookup implements Autocorrect.Lookup
   {
     final Cdict _dict;
     DictLookup(Cdict d) { _dict = d; }

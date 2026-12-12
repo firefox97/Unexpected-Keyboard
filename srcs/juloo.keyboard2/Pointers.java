@@ -183,6 +183,14 @@ public final class Pointers implements Handler.Callback
     }
   }
 
+  /** Release latched modifiers, like after typing a key. Used when a word is
+      swiped. */
+  public void clear_latched()
+  {
+    clearLatched();
+    _handler.onPointerFlagsChanged(false);
+  }
+
   public void onTouchCancel()
   {
     clear();
